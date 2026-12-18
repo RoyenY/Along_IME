@@ -1,0 +1,21 @@
+# Local builds and editor state
+/dist/
+[Bb]in/
+[Oo]bj/
+*.exe
+*.pdb
+*.user
+/.vs/
+/.vscode/
+/data/tibetan-fox.png
+
+# Local preferences, typing history, and credentials
+words.tsv
+settings.xml
+accent.txt
+size.txt
+*.tmp
+.env
+.env.*
+*.pfx
+*.pem

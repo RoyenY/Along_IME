@@ -6,7 +6,11 @@ using System.Windows.Forms;
 
 internal sealed class SettingsWindow : Form
 {
-    private readonly Font dialogFont = new Font("Microsoft YaHei UI", 9f);
+    private readonly Font dialogFont = new Font("Microsoft YaHei UI", 9.5f);
+    private readonly Font titleFont = new Font("Microsoft YaHei UI", 19f, FontStyle.Bold);
+    private readonly Font sectionFont = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold);
+    private static readonly Color Ink = Color.FromArgb(30, 44, 52);
+    private static readonly Color Accent = Color.FromArgb(9, 111, 100);
     public readonly KeyboardPreferences Preferences;
     private readonly NumericUpDown candidateCount;
     private readonly NumericUpDown mascotDelay;
@@ -28,16 +32,18 @@ internal sealed class SettingsWindow : Form
         ShowInTaskbar = false;
         AutoScaleMode = AutoScaleMode.Font;
         Font = dialogFont;
-        ClientSize = new Size(502, 473);
+        BackColor = Color.FromArgb(240, 244, 247);
+        ForeColor = Ink;
+        ClientSize = new Size(560, 565);
 
-        var appearance = new GroupBox { Text = "外观", Bounds = new Rectangle(16, 12, 470, 293) };
-        Controls.Add(appearance);
+        Controls.Add(new Label { Text = "藏狐拼音设置", Font = titleFont, AutoSize = true, Location = new Point(24, 22) });
+        var appearance = AddSection("外观", 72, 309);
         LabelAt(appearance, "每行候选词", 16, 31, 104);
         candidateCount = new NumericUpDown { Minimum = 1, Maximum = 9, Value = Preferences.CandidatesPerPage,
             Bounds = new Rectangle(128, 28, 70, 26), TextAlign = HorizontalAlignment.Center };
         appearance.Controls.Add(candidateCount);
         LabelAt(appearance, "主题颜色", 16, 73, 104);
-        color = ButtonAt(appearance, "选颜色…", 128, 68, 108, () => PickColor());
+        color = ButtonAt(appearance, "更改颜色…", 128, 68, 108, () => PickColor());
         transparent = CheckAt(appearance, "透明背景", 252, 71, Preferences.TransparentBackground);
         showMascot = CheckAt(appearance, "显示右侧形象", 16, 107, Preferences.ShowMascot);
         LabelAt(appearance, "闲置时", 16, 145, 98);
@@ -57,23 +63,40 @@ internal sealed class SettingsWindow : Form
         RefreshMascotTiming();
         LabelAt(appearance, "右侧形象", 16, 193, 104);
         mascotPreview = ImageAt(appearance, 126, 179);
-        ButtonAt(appearance, "更换图片…", 184, 185, 107, () => ChooseImage(true));
-        ButtonAt(appearance, "恢复默认", 302, 185, 94, () => ResetImage(true));
+        ButtonAt(appearance, "更换图片…", 184, 185, 127, () => ChooseImage(true));
+        ButtonAt(appearance, "恢复默认", 323, 185, 109, () => ResetImage(true));
         LabelAt(appearance, "托盘图标", 16, 243, 104);
         trayPreview = ImageAt(appearance, 126, 229);
-        ButtonAt(appearance, "更换图标…", 184, 235, 107, () => ChooseImage(false));
-        ButtonAt(appearance, "恢复默认", 302, 235, 94, () => ResetImage(false));
+        ButtonAt(appearance, "更换图标…", 184, 235, 127, () => ChooseImage(false));
+        ButtonAt(appearance, "恢复默认", 323, 235, 109, () => ResetImage(false));
         RefreshArtwork();
         UpdateColorButton();
 
-        var launch = new GroupBox { Text = "启动", Bounds = new Rectangle(16, 317, 470, 99) };
-        Controls.Add(launch);
+        var launch = AddSection("启动", 395, 108);
         startAtLogin = CheckAt(launch, "登录 Windows 时启动", 16, 25, autoStart);
         launchShortcut = CheckAt(launch, "创建启动快捷键 Ctrl + Alt + Shift + L", 16, 57, shortcut);
-        var save = ButtonAt(this, "保存", 304, 428, 86, SaveSettings);
-        var cancel = ButtonAt(this, "取消", 400, 428, 86, () => DialogResult = DialogResult.Cancel);
+        var cancel = ButtonAt(this, "取消", 322, 520, 90, () => DialogResult = DialogResult.Cancel);
+        var save = ButtonAt(this, "保存设置", 424, 520, 112, SaveSettings);
+        save.BackColor = Accent;
+        save.ForeColor = Color.White;
+        save.FlatAppearance.BorderSize = 0;
+        save.FlatAppearance.MouseOverBackColor = Color.FromArgb(8, 91, 83);
         AcceptButton = save;
         CancelButton = cancel;
+    }
+
+    private Panel AddSection(string title, int y, int height)
+    {
+        var section = new Panel { Bounds = new Rectangle(24, y, 512, height), BackColor = Color.White };
+        section.Controls.Add(new Label { Text = title, Font = sectionFont, AutoSize = true,
+            Location = new Point(16, 6) });
+        section.Paint += (sender, e) =>
+        {
+            using (var border = new Pen(Color.FromArgb(218, 226, 232)))
+                e.Graphics.DrawRectangle(border, 0, 0, section.ClientSize.Width - 1, section.ClientSize.Height - 1);
+        };
+        Controls.Add(section);
+        return section;
     }
 
     private static void LabelAt(Control parent, string text, int x, int y, int width)
@@ -84,7 +107,9 @@ internal sealed class SettingsWindow : Form
 
     private static Button ButtonAt(Control parent, string text, int x, int y, int width, Action click)
     {
-        var button = new Button { Text = text, Bounds = new Rectangle(x, y, width, 29) };
+        var button = new Button { Text = text, Bounds = new Rectangle(x, y, width, 30),
+            FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(247, 249, 251), ForeColor = Ink };
+        button.FlatAppearance.BorderColor = Color.FromArgb(212, 222, 229);
         button.Click += (sender, e) => click();
         parent.Controls.Add(button);
         return button;
@@ -100,7 +125,7 @@ internal sealed class SettingsWindow : Form
     private static PictureBox ImageAt(Control parent, int x, int y)
     {
         var preview = new PictureBox { Bounds = new Rectangle(x, y, 42, 42),
-            SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+            SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.FromArgb(240, 244, 247) };
         parent.Controls.Add(preview);
         return preview;
     }
@@ -190,6 +215,11 @@ internal sealed class SettingsWindow : Form
             if (trayPreview != null && trayPreview.Image != null) trayPreview.Image.Dispose();
         }
         base.Dispose(disposing);
-        if (disposing) dialogFont.Dispose();
+        if (disposing)
+        {
+            dialogFont.Dispose();
+            titleFont.Dispose();
+            sectionFont.Dispose();
+        }
     }
 }

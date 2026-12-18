@@ -1,10 +1,12 @@
 # Along IME · 藏狐拼音
 
-适用于 Windows 10 和 11 的离线简体拼音键盘。
+![输入 nihao 时，藏狐张嘴展开候选，选字后收起](docs/typing.gif)
 
-[下载 Windows 版本](https://github.com/RoyenY/along-ime/raw/refs/heads/main/downloads/Along-IME-v0.1.0-windows.zip) · [在 VS Code 阅读源码](docs/architecture.md)
+适用于 Windows 10 和 11 的离线简体拼音键盘。输入时藏狐张嘴展开候选，选字后收起。
 
-![藏狐拼音设置界面](docs/settings.png)
+[下载 Windows 版本](https://github.com/RoyenY/along-ime/raw/refs/heads/main/downloads/Along-IME-v0.2.0-windows.zip) · [在 VS Code 阅读源码](docs/architecture.md)
+
+<img src="docs/tray-icon.png" width="24" height="24" alt="Windows 通知区的闭嘴藏狐图标"> 在 Windows 通知区右键点击这个小图标，可以打开设置。
 
 1. 打开 `LotusKeyboard.exe`，程序会在 Windows 通知区运行。
 2. 点击其他应用的输入框，用实体键盘输入 `nihao`。带下划线的拼音显示在光标所在行，藏狐张嘴滑出带编号的汉字候选。
@@ -26,6 +28,8 @@
 右键点击 Windows 通知区的闭嘴藏狐图标，选择 **设置**。这里可以选每行 1–9 个候选、修改颜色、开启透明背景、隐藏右侧形象，或分别替换右侧形象和托盘图标。更换图片后，程序会在本机保存副本。四角缩放区与背景同色，拖动即可调整大小。紧凑候选栏继续跟随光标，并按候选内容自动伸缩。
 
 「闲置时」可选择 **始终显示**或**延时隐藏**。始终显示时，藏狐闭嘴停在原地。延时隐藏可设为 0–60 秒，精确到 0.1 秒，从闭嘴动画结束后开始计时。
+
+![新版设置窗口](docs/settings.png)
 
 设置里也可以开启 **登录 Windows 时启动**或创建 **Ctrl+Alt+Shift+L** 启动快捷键。两个选项均在勾选并保存后生效。移动程序文件后，重新打开设置并保存可更新启动路径。
 

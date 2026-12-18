@@ -1,2 +1,2 @@
 # along-ime
-Along IME · Offline Windows Pinyin input with an animated Tibetan fox
+Along IME · Offline Pinyin input with an animated Tibetan fox

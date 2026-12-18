@@ -1,4 +1,4 @@
-# Along IME · 藏狐拼音
+# Along IME · 藏狐输入法
 
 ![输入 nihao 时，藏狐张嘴展开候选，选字后收起](docs/typing.gif)
 

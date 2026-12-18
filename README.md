@@ -1,8 +1,8 @@
-# Along IME · 藏狐输入法
+# Along IME · 藏狐拼音输入法
 
 ![输入 nihao 时，藏狐张嘴展开候选，选字后收起](docs/typing.gif)
 
-适用于 Windows 10 和 11 的离线简体拼音键盘。输入时藏狐张嘴展开候选，选字后收起。
+适用于 Windows 10 和 11 的离线简体输入法拼音键盘。输入时藏狐张嘴展开候选，选字后收起。
 
 [下载 Windows 版本](https://github.com/RoyenY/along-ime/raw/refs/heads/main/downloads/Along-IME-v0.2.0-windows.zip) · [在 VS Code 阅读源码](docs/architecture.md)
 

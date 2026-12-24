@@ -18,6 +18,7 @@ public sealed class KeyboardPreferences
     public bool ShowMascot = true;
     public bool KeepMascotVisible;
     public decimal MascotHideDelaySeconds = 1.5m;
+    public bool UseYawningMascot;
     public byte[] MascotImage;
     public byte[] TrayImage;
 

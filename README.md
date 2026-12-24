@@ -1,14 +1,14 @@
-# Along IME · 藏狐拼音输入法
+# Along_IME· 藏狐中文输入法
 
-![输入 nihao 时，藏狐张嘴展开候选，选字后收起](docs/typing.gif)
+![哈欠模式演示：藏狐张嘴，候选栏盖住一点脸颊，选字后原地闭嘴](docs/yawn.gif)
 
-适用于 Windows 10 和 11 的离线简体输入法拼音键盘。输入时藏狐张嘴展开候选，选字后收起。
+适用于 Windows 10 和 11 的离线简体拼音键盘。输入时藏狐张嘴展开候选，选字后收起。
 
-[下载 Windows 版本](https://github.com/RoyenY/along-ime/raw/refs/heads/main/downloads/Along-IME-v0.2.0-windows.zip) · [在 VS Code 阅读源码](docs/architecture.md)
+[下载 Windows 版本](downloads/Along_IME-windows.zip?raw=true) · [在 VS Code 阅读源码](docs/architecture.md)
 
 <img src="docs/tray-icon.png" width="24" height="24" alt="Windows 通知区的闭嘴藏狐图标"> 在 Windows 通知区右键点击这个小图标，可以打开设置。
 
-1. 打开 `LotusKeyboard.exe`，程序会在 Windows 通知区运行。
+1. 解压下载的 ZIP 后，打开 `Along_IME.exe`。程序会在 Windows 通知区运行。
 2. 点击其他应用的输入框，用实体键盘输入 `nihao`。带下划线的拼音显示在光标所在行，藏狐张嘴滑出带编号的汉字候选。
 3. 按 **空格**选择高亮候选，按候选的数字编号选词，也可以点击候选。选完后候选栏收回。藏狐在原地闭嘴，默认停留 1.5 秒再消失。
 
@@ -29,6 +29,8 @@
 
 「闲置时」可选择 **始终显示**或**延时隐藏**。始终显示时，藏狐闭嘴停在原地。延时隐藏可设为 0–60 秒，精确到 0.1 秒，从闭嘴动画结束后开始计时。
 
+在 **设置 → 外观 → 右侧形象** 选择 **哈欠**。这个样式在输入时张嘴，候选栏按内容调整宽度，右端盖住一点脸颊。选字后藏狐在原地闭嘴。开启 **透明背景** 后，候选词之间可以透出下方的内容。
+
 ![新版设置窗口](docs/settings.png)
 
 设置里也可以开启 **登录 Windows 时启动**或创建 **Ctrl+Alt+Shift+L** 启动快捷键。两个选项均在勾选并保存后生效。移动程序文件后，重新打开设置并保存可更新启动路径。
@@ -38,6 +40,8 @@
 拼音预编辑用光标位置的浮层呈现，选字或确认后才会写入应用。它优先跟随应用提供的系统或辅助功能光标。无法获取光标位置时，会显示在鼠标附近。英文模式交回 Windows 键盘处理。如果 Windows 当前还有另一个中文输入法在接收输入，可先把 Windows 输入切换到 ENG。Windows 可能会限制对管理员应用和安全桌面的输入。
 
 ## 输入演示
+
+![默认藏狐样式的打字演示](docs/typing.gif)
 
 输入拼音后，按候选旁的数字确认，也可以用鼠标点击。按 **+ / −** 翻页。
 
@@ -52,7 +56,7 @@
 
 ## 构建
 
-在 PowerShell 运行 `./build.ps1`。脚本使用 Windows 的 .NET Framework 编译器，生成的程序内嵌词库，可离线使用。
+在 PowerShell 运行 `./build.ps1` 生成 `Along_IME.exe`。脚本使用 Windows 的 .NET Framework 编译器，生成的程序内嵌词库，可离线使用。
 
 想看功能实现，可以先打开 [Program.cs](Program.cs)，再读 [KeyboardWindow.cs](KeyboardWindow.cs) 中的 `SetComposition` 和 `Commit`。完整路线和技术分工见[源码导览](docs/architecture.md)。
 
@@ -65,6 +69,8 @@
 ## Tibetan fox artwork
 
 The built-in ImageGen tool produced `data/tibetan-fox-yawn.png` using the supplied fox photos as references and `data/tibetan-fox-closed.png` using the yawning illustration as an edit reference. The executable embeds both poses and animates the lower jaw between them.
+
+The optional yawn style uses `data/tibetan-fox-b-yawn.png`, a horizontal mirror of the approved illustration, and `data/tibetan-fox-b-closed.png`, its matching closed pose.
 
 <details>
 <summary>ImageGen prompt</summary>

@@ -18,6 +18,7 @@ internal sealed class KeyboardWindow : Form
     private const int WindowWidth = 944;
     private const int CompactMinimumWidth = 190;
     private const int FoxOverlap = 32;
+    private const int CheekOverlap = 28;
     private const int FullHeight = 330;
     private const int CompactHeight = 148;
     private static readonly Color Ink = Color.FromArgb(31, 41, 52);
@@ -41,6 +42,8 @@ internal sealed class KeyboardWindow : Form
     private readonly Region foxShape;
     private readonly Bitmap closedFoxImage;
     private readonly FoxAnimation animatedFox;
+    private readonly Bitmap yawningFoxImage, restingFoxImage;
+    private readonly FoxAnimation yawningFox;
     private readonly Dictionary<Control, Rectangle> baseBounds = new Dictionary<Control, Rectangle>();
     private readonly Dictionary<Control, Font> baseFonts = new Dictionary<Control, Font>();
     private readonly List<Font> scaledFonts = new List<Font>();
@@ -60,9 +63,13 @@ internal sealed class KeyboardWindow : Form
     private Region customMascotShape;
     private bool inputEnabled = true;
     private int PageSize { get { return preferences.CandidatesPerPage; } }
-    private bool HasMascot { get { return preferences.ShowMascot && (customMascot != null || foxImage != null); } }
+    private bool UsesYawningFox { get { return preferences.UseYawningMascot && customMascot == null && yawningFox != null; } }
+    private bool HasMascot { get { return preferences.ShowMascot && (customMascot != null || UsesYawningFox || foxImage != null); } }
     private bool KeepsMascotVisible { get { return HasMascot && preferences.KeepMascotVisible; } }
-    private bool HasConnector { get { return HasMascot && customMascot == null && !preferences.TransparentBackground; } }
+    private bool HasConnector { get { return HasMascot && customMascot == null && !UsesYawningFox && !preferences.TransparentBackground; } }
+    private bool OverlapsCheek { get { return HasMascot && UsesYawningFox; } }
+    private int MascotOverlap { get { return OverlapsCheek ? CheekOverlap : HasConnector ? FoxOverlap : 0; } }
+    private int CompactRowInset { get { return Scaled(8 + (OverlapsCheek ? CheekOverlap : 0)); } }
     private string PreferencesFile { get { return Path.Combine(Path.GetDirectoryName(settingsFile), "settings.xml"); } }
     private List<Pinyin.Candidate> matches = new List<Pinyin.Candidate>();
     private string composition = "";
@@ -131,12 +138,16 @@ internal sealed class KeyboardWindow : Form
         closedFoxImage = Program.LoadFox("TibetanFoxClosed");
         if (foxImage != null && closedFoxImage != null)
             animatedFox = new FoxAnimation(closedFoxImage, foxImage);
-        fox = new FoxPicture(candidateBar, animatedFox) { Bounds = new Rectangle(788, 0, 156, 148),
+        yawningFoxImage = Program.LoadFox("TibetanFoxBOpen");
+        restingFoxImage = Program.LoadFox("TibetanFoxBClosed");
+        if (yawningFoxImage != null && restingFoxImage != null)
+            yawningFox = new FoxAnimation(restingFoxImage, yawningFoxImage);
+        fox = new FoxPicture(candidateBar) { Bounds = new Rectangle(788, 0, 156, 148),
             Image = foxImage, SizeMode = PictureBoxSizeMode.StretchImage,
             AccessibleName = "Open-mouthed Tibetan fox" };
-        if (foxImage != null)
+        if (foxImage != null) foxShape = FoxAnimation.Trace(foxImage);
+        if (foxImage != null || yawningFox != null)
         {
-            foxShape = FoxAnimation.Trace(foxImage);
             Controls.Add(fox);
             fox.BringToFront();
             fox.Cursor = Cursors.SizeAll;
@@ -267,14 +278,16 @@ internal sealed class KeyboardWindow : Form
             shape.Intersect(new Rectangle(body.Right - exposed, body.Top, exposed, body.Height));
             if (HasMascot)
             {
-                var artwork = customMascot ?? foxImage;
-                var originalShape = animatedFox == null ? foxShape : animatedFox.SilhouetteAt(fox.Aperture);
-                using (var silhouette = (customMascotShape ?? originalShape).Clone())
+                var artwork = customMascot ?? (UsesYawningFox ? yawningFoxImage : foxImage);
+                var originalShape = fox.Animation == null ? foxShape : fox.Animation.SilhouetteAt(fox.Aperture);
+                bool useMatte = !fox.TransparentMatte.IsEmpty;
+                using (var silhouette = useMatte
+                    ? fox.MatteSilhouette() : (customMascotShape ?? originalShape).Clone())
                 using (var connectorShape = fox.CreateConnector())
                 using (var scale = new Matrix(fox.Width / (float)artwork.Width, 0,
                     0, fox.Height / (float)artwork.Height, 0, 0))
                 {
-                    silhouette.Transform(scale);
+                    if (!useMatte) silhouette.Transform(scale);
                     if (hasBar && HasConnector) silhouette.Union(connectorShape);
                     var imageOutline = silhouette.Clone();
                     if (hasBar && HasConnector)
@@ -577,7 +590,7 @@ internal sealed class KeyboardWindow : Form
             LayoutCandidates(area);
             RenderMotion();
         }
-        int x = caret.Left - candidateBounds.Left;
+        int x = caret.Left - Scaled(8);
         int y = caret.Bottom + 7 - candidateBounds.Top;
         if (y + Height > area.Bottom) y = caret.Top - 7 - candidateBounds.Bottom;
         Location = new Point(Math.Max(area.Left, Math.Min(area.Right - Width, x)),
@@ -759,12 +772,40 @@ internal sealed class KeyboardWindow : Form
         double slide = SlideProgress;
         candidateBar.Left = candidateBounds.Left + (int)Math.Round(candidateBounds.Width * .2 * (1 - slide));
         var previousClip = candidateBar.Region;
-        candidateBar.Region = slide == 1 ? null : new Region(new Rectangle(0, 0,
-            Math.Max(0, candidateBounds.Right - candidateBar.Left), candidateBar.Height));
+        var exposedRow = new Rectangle(0, 0, Math.Max(0, candidateBounds.Right - candidateBar.Left), candidateBar.Height);
+        if (OverlapsCheek && preferences.TransparentBackground)
+        {
+            // Color-key pixels in the strip would also erase the fox beneath it.
+            // Clip the strip to the painted choices so the gaps show the fox.
+            var clip = new Region();
+            clip.MakeEmpty();
+            foreach (var button in candidates)
+            {
+                if (!button.Visible || button.Width < 6 || button.Height < 6) continue;
+                var bounds = button.FaceBounds;
+                bounds.Offset(button.Location);
+                using (var face = Rounded(bounds, button.FaceRadius))
+                    clip.Union(face);
+            }
+            clip.Intersect(exposedRow);
+            candidateBar.Region = clip;
+        }
+        else if (OverlapsCheek && candidateBar.Height >= 4)
+        {
+            using (var outline = Rounded(candidateBar.ClientRectangle, Math.Min(10, candidateBar.Height / 4)))
+            {
+                var clip = new Region(outline);
+                clip.Intersect(exposedRow);
+                candidateBar.Region = clip;
+            }
+        }
+        else candidateBar.Region = slide == 1 ? null : new Region(exposedRow);
         if (previousClip != null) previousClip.Dispose();
         fox.Aperture = Ease(motion / .62);
         fox.Slide = HasConnector && (candidateBar.Visible || !compact) ? slide : 0;
         fox.SuggestionBounds = candidateBounds;
+        foreach (var grip in grips)
+            grip.Visible = resizingGrip == grip || (opening && slide == 1 && (candidateBar.Visible || !compact));
         fox.Invalidate();
         UpdateOutline();
     }
@@ -833,7 +874,7 @@ internal sealed class KeyboardWindow : Form
     {
         int center = Left + Width / 2;
         int bottom = Bottom;
-        int extension = HasMascot ? 156 - (HasConnector ? FoxOverlap : 0) : 0;
+        int extension = HasMascot ? 156 - MascotOverlap : 0;
         int designWidth = compact ? CompactMinimumWidth : PanelWidth + extension;
         int designHeight = compact ? CompactHeight : FullHeight;
         actualScale = Math.Min(sizePercent / 100f,
@@ -885,12 +926,12 @@ internal sealed class KeyboardWindow : Form
     {
         candidateScreenWidth = area.Width;
         int count = Math.Max(0, Math.Min(PageSize, matches.Count - page * PageSize));
-        int left = Scaled(compact ? 8 : 20);
-        int overlap = HasConnector ? Scaled(FoxOverlap) : 0;
+        int left = compact ? CompactRowInset : Scaled(20);
+        int overlap = Scaled(MascotOverlap);
         int extension = HasMascot ? fox.Width - overlap : 0;
         int maxRow = compact ? area.Width - left - extension : Scaled(PanelWidth) - left;
         int start = Scaled(13);
-        int end = Scaled(13) + overlap;
+        int end = Scaled(13) + (HasConnector ? overlap : 0);
         int gap = Scaled(4);
         int available = Math.Max(count, maxRow - start - end - gap * Math.Max(0, count - 1));
         var widths = new int[count];
@@ -936,7 +977,7 @@ internal sealed class KeyboardWindow : Form
         foreach (bool top in new[] { true, false })
         foreach (bool left in new[] { true, false })
         {
-            var grip = new ResizeGrip(left, top);
+            var grip = new ResizeGrip(left, top) { Visible = false };
             grip.MouseDown += (sender, e) =>
             {
                 if (e.Button == MouseButtons.Left) StartResize(grip, Cursor.Position);
@@ -954,6 +995,7 @@ internal sealed class KeyboardWindow : Form
             grip.BringToFront();
             grips.Add(grip);
         }
+        UpdateMascotLayers();
     }
 
     private void PositionGrips()
@@ -1113,10 +1155,20 @@ internal sealed class KeyboardWindow : Form
         customMascot = KeyboardPreferences.ReadPicture(preferences.MascotImage);
         customMascotShape = customMascot == null ? null : FoxAnimation.Trace(customMascot);
         fox.Replacement = customMascot;
+        fox.Animation = UsesYawningFox ? yawningFox : animatedFox;
         fox.ClearMatteFrames();
         fox.Visible = HasMascot;
+        UpdateMascotLayers();
         if (oldShape != null) oldShape.Dispose();
         if (old != null) old.Dispose();
+    }
+
+    private void UpdateMascotLayers()
+    {
+        if (fox.Parent == this) fox.BringToFront();
+        if (OverlapsCheek) candidateBar.BringToFront();
+        if (OverlapsCheek && preferences.TransparentBackground) return;
+        foreach (var grip in grips) grip.BringToFront();
     }
 
     private void RefreshTrayArtwork()
@@ -1167,6 +1219,9 @@ internal sealed class KeyboardWindow : Form
             if (foxShape != null) foxShape.Dispose();
             if (closedFoxImage != null) closedFoxImage.Dispose();
             if (animatedFox != null) animatedFox.Dispose();
+            if (yawningFox != null) yawningFox.Dispose();
+            if (yawningFoxImage != null) yawningFoxImage.Dispose();
+            if (restingFoxImage != null) restingFoxImage.Dispose();
             if (customMascot != null) customMascot.Dispose();
             if (customMascotShape != null) customMascotShape.Dispose();
             foreach (var font in scaledFonts) font.Dispose();
@@ -1208,18 +1263,19 @@ internal sealed class KeyboardWindow : Form
     private sealed class FoxPicture : PictureBox
     {
         private readonly Panel suggestions;
-        private readonly FoxAnimation animation;
+        public FoxAnimation Animation;
         private readonly Dictionary<Image, Bitmap> matteFrames = new Dictionary<Image, Bitmap>();
+        private readonly Dictionary<Image, Region> matteSilhouettes = new Dictionary<Image, Region>();
         private Size matteSize;
         public double Aperture, Slide;
         public Bitmap Replacement;
         public Rectangle SuggestionBounds;
-        public Color TransparentMatte;
+        public Color TransparentMatte { get; set; }
+        private Image CurrentFrame { get { return Replacement ?? (Animation == null ? Image : Animation.ImageAt(Aperture)); } }
 
-        public FoxPicture(Panel suggestions, FoxAnimation animation)
+        public FoxPicture(Panel suggestions)
         {
             this.suggestions = suggestions;
-            this.animation = animation;
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
@@ -1257,11 +1313,15 @@ internal sealed class KeyboardWindow : Form
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            var frame = Replacement ?? (animation == null ? Image : animation.ImageAt(Aperture));
+            var frame = CurrentFrame;
             if (frame != null)
             {
                 if (TransparentMatte.IsEmpty) e.Graphics.DrawImage(frame, ClientRectangle);
-                else if (Width > 0 && Height > 0) e.Graphics.DrawImageUnscaled(MatteFrame(frame), Point.Empty);
+                else if (Width > 0 && Height > 0)
+                {
+                    e.Graphics.CompositingMode = CompositingMode.SourceCopy;
+                    e.Graphics.DrawImageUnscaled(MatteFrame(frame), Point.Empty);
+                }
             }
             if (Slide == 0) return;
             using (var shape = CreateConnector())
@@ -1322,10 +1382,26 @@ internal sealed class KeyboardWindow : Form
             return bitmap;
         }
 
+        public Region MatteSilhouette()
+        {
+            var frame = CurrentFrame;
+            var matte = MatteFrame(frame);
+            Region silhouette;
+            if (!matteSilhouettes.TryGetValue(frame, out silhouette))
+            {
+                // Use the exact device-pixel mask used for painting, including during closing.
+                silhouette = FoxAnimation.Trace(matte, TransparentMatte);
+                matteSilhouettes.Add(frame, silhouette);
+            }
+            return silhouette.Clone();
+        }
+
         public void ClearMatteFrames()
         {
             foreach (var bitmap in matteFrames.Values) bitmap.Dispose();
             matteFrames.Clear();
+            foreach (var silhouette in matteSilhouettes.Values) silhouette.Dispose();
+            matteSilhouettes.Clear();
         }
 
         protected override void Dispose(bool disposing)
@@ -1359,6 +1435,8 @@ internal sealed class KeyboardWindow : Form
         public Color Accent;
         public bool FloatingFace;
         private bool hover, pressed;
+        public Rectangle FaceBounds { get { return new Rectangle(1, 0, Width - 3, Height - 2); } }
+        public int FaceRadius { get { return Math.Min(9, (Height - 3) / 2); } }
 
         public KeyButton()
         {
@@ -1399,8 +1477,8 @@ internal sealed class KeyboardWindow : Form
             }
             if (Enabled && (pressed || hover))
                 face = Blend(face, Role == "primary" ? OnAccent(face) : Ink, pressed ? 0.18 : 0.08);
-            Rectangle rect = new Rectangle(1, 0, Width - 3, Height - 2);
-            using (var shape = Rounded(rect, Math.Min(9, (Height - 3) / 2)))
+            Rectangle rect = FaceBounds;
+            using (var shape = Rounded(rect, FaceRadius))
             using (var brush = new SolidBrush(face))
             {
                 e.Graphics.FillPath(brush, shape);

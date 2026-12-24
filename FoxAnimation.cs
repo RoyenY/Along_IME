@@ -75,8 +75,9 @@ internal sealed class FoxAnimation : IDisposable
             (int)Math.Round((a.B * first + b.B * second) / alpha));
     }
 
-    internal static Region Trace(Bitmap image)
+    internal static Region Trace(Bitmap image, Color colorKey = default(Color))
     {
+        int key = colorKey.ToArgb();
         using (var path = new GraphicsPath())
         {
             for (int y = 0; y < image.Height; y++)
@@ -84,14 +85,19 @@ internal sealed class FoxAnimation : IDisposable
                 int x = 0;
                 while (x < image.Width)
                 {
-                    while (x < image.Width && image.GetPixel(x, y).A < 96) x++;
+                    while (x < image.Width && !IsVisible(image.GetPixel(x, y), colorKey.IsEmpty, key)) x++;
                     int left = x;
-                    while (x < image.Width && image.GetPixel(x, y).A >= 96) x++;
+                    while (x < image.Width && IsVisible(image.GetPixel(x, y), colorKey.IsEmpty, key)) x++;
                     if (x > left) path.AddRectangle(new Rectangle(left, y, x - left, 1));
                 }
             }
             return new Region(path);
         }
+    }
+
+    private static bool IsVisible(Color pixel, bool hasAlpha, int colorKey)
+    {
+        return hasAlpha ? pixel.A >= 96 : pixel.ToArgb() != colorKey;
     }
 
     private static int Index(double aperture) { return (int)Math.Round(aperture * (FrameCount - 1)); }

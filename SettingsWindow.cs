@@ -15,6 +15,7 @@ internal sealed class SettingsWindow : Form
     private readonly NumericUpDown candidateCount;
     private readonly NumericUpDown mascotDelay;
     private readonly ComboBox mascotIdleMode;
+    private readonly ComboBox mascotStyle;
     private readonly Label delayLabel;
     private readonly CheckBox transparent, showMascot, startAtLogin, launchShortcut;
     private readonly PictureBox mascotPreview, trayPreview;
@@ -63,12 +64,22 @@ internal sealed class SettingsWindow : Form
         RefreshMascotTiming();
         LabelAt(appearance, "右侧形象", 16, 193, 104);
         mascotPreview = ImageAt(appearance, 126, 179);
-        ButtonAt(appearance, "更换图片…", 184, 185, 127, () => ChooseImage(true));
-        ButtonAt(appearance, "恢复默认", 323, 185, 109, () => ResetImage(true));
+        mascotStyle = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList,
+            Bounds = new Rectangle(184, 186, 162, 27), AccessibleName = "右侧形象" };
+        mascotStyle.Items.AddRange(new object[] { "默认藏狐", "哈欠" });
+        if (Preferences.MascotImage != null) mascotStyle.Items.Add("自定义图片");
+        mascotStyle.SelectedIndex = Preferences.MascotImage != null ? 2 : Preferences.UseYawningMascot ? 1 : 0;
+        mascotStyle.SelectedIndexChanged += (sender, e) => RefreshMascotArtwork();
+        appearance.Controls.Add(mascotStyle);
+        ButtonAt(appearance, "更换图片…", 356, 185, 110, () => ChooseImage(true));
         LabelAt(appearance, "托盘图标", 16, 243, 104);
         trayPreview = ImageAt(appearance, 126, 229);
         ButtonAt(appearance, "更换图标…", 184, 235, 127, () => ChooseImage(false));
-        ButtonAt(appearance, "恢复默认", 323, 235, 109, () => ResetImage(false));
+        ButtonAt(appearance, "恢复默认", 323, 235, 109, () =>
+        {
+            Preferences.TrayImage = null;
+            RefreshArtwork();
+        });
         RefreshArtwork();
         UpdateColorButton();
 
@@ -137,6 +148,8 @@ internal sealed class SettingsWindow : Form
         Preferences.ShowMascot = showMascot.Checked;
         Preferences.KeepMascotVisible = mascotIdleMode.SelectedIndex == 1;
         Preferences.MascotHideDelaySeconds = mascotDelay.Value;
+        Preferences.UseYawningMascot = mascotStyle.SelectedIndex == 1;
+        if (mascotStyle.SelectedIndex != 2) Preferences.MascotImage = null;
         DialogResult = DialogResult.OK;
     }
 
@@ -173,7 +186,12 @@ internal sealed class SettingsWindow : Form
             try
             {
                 var image = KeyboardPreferences.ImportPicture(dialog.FileName, mascot ? 160 : 64);
-                if (mascot) Preferences.MascotImage = image;
+                if (mascot)
+                {
+                    Preferences.MascotImage = image;
+                    if (mascotStyle.Items.Count == 2) mascotStyle.Items.Add("自定义图片");
+                    mascotStyle.SelectedIndex = 2;
+                }
                 else Preferences.TrayImage = image;
                 RefreshArtwork();
             }
@@ -187,23 +205,22 @@ internal sealed class SettingsWindow : Form
         }
     }
 
-    private void ResetImage(bool mascot)
-    {
-        if (mascot) Preferences.MascotImage = null;
-        else Preferences.TrayImage = null;
-        RefreshArtwork();
-    }
-
     private void RefreshArtwork()
     {
-        SetPreview(mascotPreview, Preferences.MascotImage);
-        SetPreview(trayPreview, Preferences.TrayImage);
+        RefreshMascotArtwork();
+        SetPreview(trayPreview, Preferences.TrayImage, "TibetanFoxClosed");
     }
 
-    private static void SetPreview(PictureBox preview, byte[] image)
+    private void RefreshMascotArtwork()
+    {
+        SetPreview(mascotPreview, mascotStyle.SelectedIndex == 2 ? Preferences.MascotImage : null,
+            mascotStyle.SelectedIndex == 1 ? "TibetanFoxBClosed" : "TibetanFoxClosed");
+    }
+
+    private static void SetPreview(PictureBox preview, byte[] image, string resource)
     {
         var old = preview.Image;
-        preview.Image = KeyboardPreferences.ReadPicture(image) ?? Program.LoadFox("TibetanFoxClosed");
+        preview.Image = KeyboardPreferences.ReadPicture(image) ?? Program.LoadFox(resource);
         if (old != null) old.Dispose();
     }
 
